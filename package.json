@@ -1,0 +1,10 @@
+{
+  "name": "matatiempo",
+  "private": true,
+  "type": "module",
+  "description": "Ratico: juegos sin publicidad para personas mayores. Este archivo solo le dice a Node que el código usa módulos.",
+  "scripts": {
+    "niveles": "node herramientas/generar_niveles.js",
+    "probar": "node herramientas/probar_logica.js"
+  }
+}

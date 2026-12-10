@@ -1,0 +1,899 @@
+/* Ratico (carpeta Matatiempo) — identidad propia: «la mesa de la casa».
+   Cada juego vive sobre su material: el solitario sobre un tapete verde con fichas de marfil,
+   el sudoku y la sopa sobre una hoja de cuadernillo, con esfero azul y resaltador.
+   Todo descansa sobre el mantel de la mesa. Sin adornos de casino. */
+
+@font-face {
+  font-family: 'Atkinson Next';
+  src: url('../letras/atkinson-next.woff2') format('woff2');
+  font-weight: 200 800; font-style: normal; font-display: swap;
+  /* todo menos el cero (U+30): Atkinson lo dibuja con una raya atravesada y aquí confunde */
+  unicode-range: U+0-2F, U+31-10FFFF;
+}
+@font-face {
+  font-family: 'Fraunces';
+  src: url('../letras/fraunces-soft.woff2') format('woff2');
+  font-weight: 100 900; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'Fraunces';
+  src: url('../letras/fraunces-soft-italica.woff2') format('woff2');
+  font-weight: 100 900; font-style: italic; font-display: swap;
+}
+
+:root {
+  /* la mesa y el papel */
+  --mesa: #EFE4D0;          /* mantel de la mesa: el fondo de toda la app */
+  --mesa-honda: #E3D5BB;
+  --hoja: #FFFDF8;          /* hoja del cuadernillo, tarjetas y teclas */
+  --hoja-impresa: #F5EFE1;  /* casillas que vienen impresas */
+  --raya: rgba(29, 36, 64, .16);   /* líneas finas */
+  --borde: rgba(29, 36, 64, .30);  /* borde de teclas y botones */
+
+  /* tinta, esfero y resaltador */
+  --tinta: #1D2440;         /* texto (13:1 sobre el mantel) */
+  --tinta-suave: #474D66;   /* texto secundario (6,6:1 sobre el mantel) */
+  --esfero: #2548B8;        /* lo que escribe el jugador y la acción principal */
+  --esfero-oscuro: #18317F;
+  --esfero-claro: #E4EAFA;
+  --resaltador: #FFDC5E;
+  --resaltador-claro: #FFF1B5;
+
+  /* aciertos y avisos */
+  --verde: #1F6B47;
+  --verde-claro: #D8EFDE;
+  --ladrillo: #A8401F;
+  --ladrillo-claro: #FBE3D8;
+
+  /* tapete, fichas y bandeja del solitario */
+  --tapete: #2E6E52;
+  --tapete-hondo: #215340;
+  --tapete-luz: #3F8A69;
+  --marfil: #FFF9EC;
+  --marfil-canto: #DDCBA5;
+  --marfil-base: #A8905F;
+  --madera: #7A5330;
+  --madera-honda: #553719;
+  --madera-luz: #96693D;
+  --crema: #FFF4DE;         /* texto sobre la madera */
+
+  /* sombras: siempre con caída y difuminado, color de sombra de madera */
+  --sombra-baja: 0 1px 2px rgba(64, 44, 20, .16), 0 4px 10px -3px rgba(64, 44, 20, .20);
+  --sombra-alta: 0 2px 4px rgba(64, 44, 20, .14), 0 14px 26px -10px rgba(64, 44, 20, .38);
+
+  --letra: 'Atkinson Next', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Arial, sans-serif;
+  --titulo: 'Fraunces', Georgia, 'Noto Serif', 'Times New Roman', serif;
+  --toque: 56px;            /* alto mínimo de cualquier botón */
+  --salida: cubic-bezier(.16, 1, .3, 1);
+
+  /* El alto que de verdad queda para jugar: la pantalla menos las franjas del aparato (en Android,
+     el reloj arriba y la barra de gestos abajo). #pantalla ya deja esas franjas con su relleno;
+     lo que va dentro y quiere «toda la pantalla» mide esto, no 100vh. */
+  --alto-libre: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}
+@supports (height: 100dvh) {
+  :root { --alto-libre: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+}
+
+/* Tamaño de la letra: lo cambia Ajustes en toda la app. */
+html { font-size: 20px; }
+html[data-letra='muy-grande'] { font-size: 24px; }
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; }
+html { background: var(--mesa); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  font-family: var(--letra);
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--tinta);
+  /* el tejido del mantel: dos tramas muy suaves */
+  background:
+    repeating-linear-gradient(0deg, rgba(122, 83, 48, .045) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(122, 83, 48, .035) 0 1px, transparent 1px 4px),
+    var(--mesa);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+  accent-color: var(--esfero);
+  caret-color: var(--esfero);
+}
+::selection { background: var(--resaltador); color: var(--tinta); }
+
+#pantalla {
+  max-width: 640px;
+  margin: 0 auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+/* la franja del reloj: un pedazo de mantel fijo arriba, para que al rodar una lista
+   nada pase por debajo de la hora. Donde no hay franja mide 0 y no existe. */
+body::before {
+  content: ''; position: fixed; z-index: 40; top: 0; left: 0; right: 0;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--mesa); pointer-events: none;
+}
+
+h1, h2 {
+  font-family: var(--titulo); font-weight: 650; line-height: 1.12; margin: 0;
+  font-variation-settings: 'SOFT' 100; text-wrap: balance; letter-spacing: -.01em;
+}
+h1:focus { outline: none; }
+p { margin: 0; text-wrap: pretty; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+button { font: inherit; color: inherit; touch-action: manipulation; cursor: pointer; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[hidden] { display: none !important; }
+
+:focus-visible { outline: 4px solid var(--esfero); outline-offset: 3px; }
+
+/* cada pantalla entra con un movimiento corto, desde algo ya visible */
+@keyframes entrar { from { opacity: .55; transform: translateY(10px); } }
+.pagina, .juego { animation: entrar .28s var(--salida); }
+
+/* ---------- Botones: teclas de papel con labio. La acción principal va en azul de esfero ---------- */
+
+.icono { display: inline-grid; flex: none; width: 1.4rem; height: 1.4rem; }
+.icono svg { width: 100%; height: 100%; display: block; }
+
+.boton, .tecla, .nivel {
+  color: var(--tinta);
+  background: linear-gradient(#FFFEFB, #F8F2E4);
+  border: 1.5px solid var(--borde);
+  box-shadow: inset 0 1px 0 #fff, 0 3px 0 rgba(29, 36, 64, .24), 0 8px 14px -6px rgba(64, 44, 20, .42);
+  margin-bottom: 3px;
+  user-select: none; -webkit-user-select: none;
+  transition: transform .09s var(--salida), box-shadow .09s var(--salida);
+}
+.boton:active, .tecla:active, .nivel:active {
+  transform: translateY(3px);
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 rgba(29, 36, 64, .24), 0 2px 4px -2px rgba(64, 44, 20, .4);
+}
+
+.boton {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  min-height: var(--toque);
+  padding: .5rem .85rem;
+  font-weight: 700; font-size: 1rem; line-height: 1.15; text-align: center;
+  border-radius: 16px;
+}
+.boton.principal {
+  color: #fff; background: linear-gradient(#3158CE, #2343AE); border-color: var(--esfero-oscuro);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 3px 0 var(--esfero-oscuro), 0 12px 18px -8px rgba(24, 49, 127, .7);
+}
+.boton.principal:active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 0 0 var(--esfero-oscuro), 0 3px 6px -3px rgba(24, 49, 127, .6); }
+.boton.boton-suave {
+  background: rgba(255, 253, 248, .55); box-shadow: none; margin-bottom: 0; border-color: var(--raya); font-weight: 600; color: var(--tinta);
+}
+.boton.boton-suave:active { transform: none; background: var(--hoja); }
+.boton.boton-cuidado { color: var(--ladrillo); border-color: rgba(168, 64, 31, .6); }
+.boton.boton-grande { width: 100%; min-height: 64px; font-size: 1.1rem; border-radius: 18px; }
+.boton.sin-uso { color: #6B7086; background: linear-gradient(#F6F0E2, #EFE7D6); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 2px 0 rgba(29, 36, 64, .12); }
+
+.fila-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+html[data-letra='muy-grande'] .inicio .fila-2 { grid-template-columns: 1fr; }
+
+/* ---------- Barra de arriba ---------- */
+
+.barra { display: flex; align-items: center; gap: 14px; padding-bottom: 2px; }
+.boton-volver { flex: none; padding-left: .65rem; padding-right: .9rem; border-radius: 999px; }
+.barra-titulo { min-width: 0; flex: 1; }
+.barra-titulo h1 { font-size: 1.3rem; overflow-wrap: anywhere; }
+.barra-titulo p { color: var(--tinta-suave); line-height: 1.25; }
+
+/* ---------- Páginas de menú ---------- */
+
+.pagina { padding: 16px 16px 30px; display: flex; flex-direction: column; gap: 16px; }
+
+/* portada: el nombre y un pocillo de tinto sobre la mesa */
+.portada { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 10px 2px 0; }
+.portada-texto { min-width: 0; }
+.portada h1 { font-size: 3rem; font-weight: 720; letter-spacing: -.025em; line-height: 1; }
+.portada-lema { font-family: var(--titulo); font-style: italic; font-variation-settings: 'SOFT' 100; font-size: 1.1rem; line-height: 1.25; color: var(--tinta-suave); margin-top: 6px; }
+.portada-dibujo { flex: none; width: clamp(84px, 27vw, 124px); margin: 0 -4px -6px 0; }
+.portada-dibujo svg { display: block; width: 100%; height: auto; overflow: visible; }
+.vapor path { animation: vapor 4.2s ease-in-out infinite; }
+.vapor path:nth-child(2) { animation-delay: -1.4s; }
+.vapor path:nth-child(3) { animation-delay: -2.8s; }
+@keyframes vapor { 0%, 100% { opacity: .15; transform: translateY(3px); } 50% { opacity: .75; transform: translateY(-3px); } }
+
+.racha { font-weight: 600; padding: 0 2px; color: var(--tinta); }
+
+.boton-seguir { width: 100%; justify-content: space-between; text-align: left; padding: .75rem 1.1rem; min-height: 76px; border-radius: 20px; }
+.seguir-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.seguir-titulo { font-family: var(--titulo); font-variation-settings: 'SOFT' 100; font-weight: 650; font-size: 1.25rem; }
+.seguir-detalle { font-weight: 500; }
+.boton-seguir .icono { width: 1.8rem; height: 1.8rem; }
+
+/* los tres juegos: cada uno con su material */
+.juegos { display: flex; flex-direction: column; gap: 14px; }
+.tarjeta {
+  display: flex; align-items: center; gap: 16px;
+  width: 100%; min-height: 116px; padding: 12px 16px 12px 12px;
+  text-align: left; color: var(--tinta);
+  background: linear-gradient(#FFFEFB, #FBF6EA);
+  border: 1.5px solid rgba(29, 36, 64, .2); border-radius: 22px;
+  box-shadow: inset 0 1px 0 #fff, 0 3px 0 rgba(29, 36, 64, .2), var(--sombra-alta);
+  margin-bottom: 3px;
+  transition: transform .1s var(--salida), box-shadow .1s var(--salida);
+}
+.tarjeta:active { transform: translateY(3px); box-shadow: inset 0 1px 0 #fff, 0 0 0 rgba(29, 36, 64, .2), var(--sombra-baja); }
+.tarjeta-texto { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tarjeta-nombre { font-family: var(--titulo); font-variation-settings: 'SOFT' 100; font-weight: 650; font-size: 1.4rem; line-height: 1.1; letter-spacing: -.01em; }
+.tarjeta-detalle { color: var(--tinta-suave); line-height: 1.25; }
+.tarjeta-avance { display: inline-flex; align-items: center; gap: 6px; color: var(--verde); font-weight: 700; margin-top: 3px; }
+.tarjeta-avance .icono { width: 1.1rem; height: 1.1rem; }
+
+.promesa { text-align: center; color: var(--tinta-suave); padding: 4px 8px 0; }
+
+/* dibujos de las tarjetas: una hoja con sudoku, un pedazo de tapete con fichas, una hoja con resaltador */
+.mini { flex: none; position: relative; width: 92px; height: 92px; border-radius: 16px; }
+.mini-sudoku, .mini-sopa { display: grid; place-items: center; background: var(--mesa-honda); box-shadow: inset 0 2px 5px rgba(64, 44, 20, .25); }
+.mini-hoja {
+  display: grid; grid-template-columns: repeat(3, 1fr); width: 68px; height: 68px;
+  background: var(--hoja); border-radius: 5px; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(64, 44, 20, .3), 0 6px 10px -4px rgba(64, 44, 20, .45);
+  transform: rotate(-5deg);
+}
+.mini-sopa .mini-hoja { transform: rotate(4deg); }
+.mini-hoja span { display: grid; place-items: center; font-weight: 800; font-size: 17px; line-height: 1; color: var(--tinta); }
+.mini-sudoku .mini-hoja span { border-right: 1.5px solid var(--tinta); border-bottom: 1.5px solid var(--tinta); }
+.mini-sudoku .mini-hoja span:nth-child(3n) { border-right: 0; }
+.mini-sudoku .mini-hoja span:nth-child(n+7) { border-bottom: 0; }
+.mini-sudoku .mini-hoja span:nth-child(odd) { color: var(--esfero); }
+.mini-sopa .mini-hoja span.marcada { background: var(--resaltador); }
+.mini-sopa .mini-hoja span.marcada:first-child { border-radius: 12px 0 0 12px; }
+.mini-sopa .mini-hoja span.marcada:nth-child(3) { border-radius: 0 12px 12px 0; }
+.mini-solitario {
+  background: radial-gradient(circle at 40% 30%, var(--tapete-luz), var(--tapete) 60%, var(--tapete-hondo));
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .4);
+}
+.mini-ficha {
+  position: absolute; left: 36px; top: 26px; width: 44px; height: 50px; display: grid; place-items: center;
+  background: linear-gradient(160deg, #FFFDF6, #FFF6E3 60%, #F5E8CB);
+  border: 1.5px solid #B9A47A; border-radius: 9px;
+  box-shadow: inset 0 1px 0 #fff, 0 4px 0 var(--marfil-canto), 0 5.5px 0 var(--marfil-base), 0 9px 8px rgba(0, 0, 0, .4);
+}
+.mini-ficha.atras { left: 12px; top: 10px; }
+.mini-ficha svg { width: 78%; height: auto; }
+
+/* escoger dificultad */
+.dificultad { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; padding-bottom: 8px; }
+.boton-dificultad {
+  width: 100%; justify-content: space-between; text-align: left; min-height: 96px; padding: .8rem .9rem .8rem 1.1rem; border-radius: 20px;
+}
+.dif-texto { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.dif-nombre { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-family: var(--titulo); font-variation-settings: 'SOFT' 100; font-weight: 650; font-size: 1.5rem; line-height: 1.1; }
+.dif-puntos { display: inline-flex; gap: 5px; }
+.dif-puntos i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--tinta); }
+.dif-puntos i.lleno { background: var(--tinta); }
+.dif-detalle { font-weight: 500; color: var(--tinta-suave); line-height: 1.25; }
+.dif-linea { font-weight: 700; color: var(--esfero-oscuro); line-height: 1.25; margin-top: 2px; }
+.dificultad .boton-suave { min-height: var(--toque); padding-left: 1rem; padding-right: 1.1rem; }
+.boton-dificultad > .icono {
+  width: 46px; height: 46px; padding: 11px; border-radius: 50%; color: #fff;
+  background: linear-gradient(#3158CE, #2343AE); box-shadow: 0 2px 0 var(--esfero-oscuro), 0 6px 10px -4px rgba(24, 49, 127, .6);
+}
+.boton-dificultad.principal .dif-linea { color: #E8EDFC; }
+.boton-dificultad.principal > .icono { background: #fff; color: var(--esfero); box-shadow: 0 2px 0 rgba(12, 28, 84, .6); }
+
+.como { background: var(--hoja); border-radius: 18px; padding: 16px 18px; box-shadow: var(--sombra-baja); }
+.como h2, .subtitulo { font-size: 1.2rem; }
+.como ol { counter-reset: paso; display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.como li { counter-increment: paso; display: grid; grid-template-columns: 1.9rem 1fr; gap: 12px; line-height: 1.3; }
+.como li::before {
+  content: counter(paso); display: grid; place-items: center; width: 1.9rem; height: 1.9rem;
+  border-radius: 50%; background: var(--tapete); color: #fff; font-weight: 800;
+}
+
+/* lista de niveles */
+.niveles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+html[data-letra='muy-grande'] .niveles { grid-template-columns: repeat(4, 1fr); }
+.nivel {
+  position: relative; min-height: 64px; padding: 0;
+  display: grid; place-items: center;
+  font-weight: 800; font-size: 1.3rem; font-variant-numeric: tabular-nums;
+  border-radius: 16px;
+}
+.nivel.hecho { background: linear-gradient(#E2F3E6, #CFE9D6); border-color: rgba(31, 107, 71, .55); color: var(--verde); }
+.nivel.hecho .icono { position: absolute; right: 3px; top: 3px; width: 21px; height: 21px; }
+.nivel.sigue, .nivel.a-medias { background: linear-gradient(#FFE680, var(--resaltador)); border: 2.5px solid var(--tinta); }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 20px; color: var(--tinta-suave); }
+.leyenda span { display: inline-flex; align-items: center; gap: 8px; }
+.leyenda-hecho { color: var(--verde); font-weight: 700; }
+.leyenda-hecho .icono { width: 1.1rem; height: 1.1rem; }
+.leyenda-sigue i { width: 1.2rem; height: 1.2rem; border-radius: 6px; background: var(--resaltador); border: 2.5px solid var(--tinta); }
+
+/* la lista va por hojas de 20 (los niveles no se acaban): un rótulo de papel dice cuáles se ven,
+   y debajo quedan «Anteriores» y «Siguientes», siempre en el mismo puesto */
+.lista-niveles { display: flex; flex-direction: column; gap: 12px; }
+.hoja-rotulo {
+  align-self: flex-start; padding: .3rem .9rem .35rem;
+  font-family: var(--titulo); font-variation-settings: 'SOFT' 100; font-weight: 650; font-size: 1.2rem; line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  background: var(--hoja); border-radius: 12px; box-shadow: var(--sombra-baja);
+}
+.nivel.largo { font-size: 1.15rem; }
+.nivel.muy-largo { font-size: .95rem; }
+/* con tres cifras o más, el número baja un poco para no tocar el chulo de «terminado» */
+.nivel.largo.hecho { padding-top: 11px; }
+@media (min-width: 600px) { .nivel.largo.hecho { padding-top: 0; } }
+.niveles.pasa-adelante { animation: pasar-adelante .26s var(--salida); }
+.niveles.pasa-atras { animation: pasar-atras .26s var(--salida); }
+@keyframes pasar-adelante { from { opacity: .35; transform: translateX(10px); } }
+@keyframes pasar-atras { from { opacity: .35; transform: translateX(-10px); } }
+.pasar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 4px; }
+.pasar .boton { min-height: 64px; padding-left: .4rem; padding-right: .4rem; gap: .4rem; }
+.pasar-despues { flex-direction: row-reverse; }
+.pasar .sin-lugar { visibility: hidden; }
+.atajos { display: flex; flex-direction: column; gap: 10px; }
+.atajos:not(:has(.boton:not([hidden]))) { display: none; }
+.atajos .boton { width: 100%; justify-content: flex-start; text-align: left; padding-left: 1rem; padding-right: 1rem; }
+/* con la letra «Muy grande» en un celular, las dos palabras no caben lado a lado: «Siguientes» va arriba y no se mueve */
+@media (max-width: 599px) {
+  html[data-letra='muy-grande'] .pasar { grid-template-columns: 1fr; }
+  html[data-letra='muy-grande'] .pasar-despues { order: -1; }
+  html[data-letra='muy-grande'] .pasar .sin-lugar { display: none; }
+}
+
+/* ---------- Pantallas de juego ---------- */
+
+.juego {
+  display: flex; flex-direction: column; gap: 10px;
+  min-height: var(--alto-libre);
+  padding: 12px 12px 14px;
+}
+.zona { flex: 1 1 auto; min-height: 300px; contain: size; display: grid; place-items: center; position: relative; }
+.zona-cuadrada { width: 100%; }
+
+/* el aviso: una frase tranquila, sin caja */
+.aviso {
+  min-height: 2.8em; display: grid; align-items: center; text-align: center;
+  padding: 2px 8px; font-weight: 600; line-height: 1.3; color: var(--tinta);
+}
+
+.acciones { display: grid; gap: 10px; }
+.acciones-3 { grid-template-columns: repeat(3, 1fr); }
+.acciones-2 { grid-template-columns: repeat(2, 1fr); }
+.acciones .boton { padding: .35rem .3rem; gap: .3rem; min-width: 0; flex-direction: column; min-height: 66px; }
+.acciones-2 .boton { flex-direction: row; gap: .5rem; min-height: var(--toque); }
+.acciones .boton-texto { overflow-wrap: anywhere; }
+.boton.llamar { background: linear-gradient(#FFE680, var(--resaltador)); }
+
+@keyframes latir { 0%, 100% { box-shadow: 0 0 0 0 rgba(31, 107, 71, 0); } 50% { box-shadow: 0 0 0 7px rgba(31, 107, 71, .35); } }
+@keyframes latir-ficha { 50% { transform: scale(1.07); } }
+
+/* ----- Sudoku: una hoja del cuadernillo sobre la mesa ----- */
+
+.su-tablero {
+  width: min(var(--zw, 300px), var(--zh, 300px)); aspect-ratio: 1;
+  display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 2.5px;
+  background: var(--tinta); border: 2.5px solid var(--tinta); border-radius: 10px; overflow: hidden;
+  box-shadow: var(--sombra-alta);
+}
+.su-cuadro { container-type: inline-size; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 1px; background: #A9A493; min-width: 0; min-height: 0; }
+.su-casilla {
+  position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0;
+  background: var(--hoja); color: var(--esfero);
+  font-size: 24cqw; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+  user-select: none; -webkit-user-select: none;
+}
+.su-casilla.fija { background: var(--hoja-impresa); color: var(--tinta); font-weight: 800; }
+.su-casilla.vecina { background: #EEF1F8; }
+.su-casilla.fija.vecina { background: #E3E6EE; }
+.su-casilla.igual { background: var(--resaltador-claro); }
+.su-casilla.elegida { background: var(--resaltador); box-shadow: inset 0 0 0 3.5px var(--esfero); z-index: 1; }
+.su-casilla.choca .su-num { color: var(--ladrillo); text-decoration: underline wavy var(--ladrillo) 2px; text-underline-offset: 3px; }
+.su-casilla.choca:not(.elegida):not(.igual) { background: var(--ladrillo-claro); }
+.su-casilla.con-pista { box-shadow: inset 0 0 0 5px var(--verde); background: var(--verde-claro); z-index: 2; }
+.su-casilla.con-pista::after { content: ''; position: absolute; inset: 0; animation: latir .9s ease 2; }
+.su-notas { position: absolute; inset: 1px; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); overflow: hidden; }
+.su-notas span { display: grid; place-items: center; font-size: 10.6cqw; font-weight: 700; color: var(--tinta-suave); line-height: 1; }
+.su-casilla:focus-visible { outline-offset: -4px; }
+
+.teclado { display: grid; grid-template-columns: repeat(40, 1fr); gap: 7px; }
+/* arriba 1–5; abajo 6–9 un poco más angostas para que «Borrar» quepa con su palabra */
+.teclado .tecla { grid-column: span 8; }
+.teclado .tecla:nth-child(n+6) { grid-column: span 7; }
+.teclado .tecla.tecla-borrar { grid-column: span 12; }
+.tecla {
+  min-height: clamp(var(--toque), 8.2dvh, 74px); padding: 0; display: grid; place-items: center;
+  font-size: 31px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+  color: var(--esfero-oscuro); border-radius: 14px;
+}
+.tecla.completo { color: #6B7086; background: linear-gradient(#F3ECDC, #EBE2CF); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 2px 0 rgba(29, 36, 64, .12); font-weight: 500; }
+.tecla.tecla-borrar { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; font-size: 1rem; letter-spacing: -.02em; color: var(--tinta); min-width: 0; }
+.tecla.tecla-borrar .icono { width: 20px; height: 20px; }
+
+.juego.con-lapiz .tecla:not(.tecla-borrar) { font-size: 23px; font-weight: 600; color: var(--tinta-suave); border-style: dashed; }
+.boton-lapiz[aria-pressed='true'] { background: linear-gradient(#FFE680, var(--resaltador)); border-color: var(--tinta); transform: translateY(3px); box-shadow: inset 0 2px 4px rgba(120, 90, 0, .3); }
+
+/* ----- Solitario de fichas: tapete verde, fichas de marfil con grosor y bandeja de madera ----- */
+
+.zona-mesa {
+  min-height: 260px; border-radius: 26px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23f)' opacity='.22'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 32%, var(--tapete-luz), var(--tapete) 58%, var(--tapete-hondo));
+  box-shadow: inset 0 3px 12px rgba(0, 0, 0, .42), inset 0 0 0 1.5px rgba(0, 0, 0, .25), 0 1px 0 rgba(255, 255, 255, .6), var(--sombra-baja);
+}
+/* la costura del tapete */
+.zona-mesa::before {
+  content: ''; position: absolute; inset: 9px; border-radius: 18px; pointer-events: none;
+  border: 2px dashed rgba(255, 255, 255, .2);
+}
+.mesa {
+  --grosor: clamp(4px, calc(var(--u) * .15), 8px);
+  --margen: calc(6px + var(--capas) * (var(--grosor) + 1px));
+  --u: min((var(--zw, 300px) - 34px - var(--capas) * 7px) / var(--ancho), (var(--zh, 300px) - 46px - var(--capas) * 7px) / (var(--alto) * 1.12), 56px);
+  position: relative;
+  width: calc(var(--u) * var(--ancho) + var(--margen));
+  height: calc(var(--u) * var(--alto) * 1.12 + var(--margen) + var(--grosor) + 4px);
+}
+.ficha {
+  position: absolute;
+  left: calc(var(--u) * var(--x) + var(--margen) - var(--z) * 2px);
+  top: calc(var(--u) * var(--y) * 1.12 + var(--margen) - var(--z) * (var(--grosor) + 1px));
+  width: calc(var(--u) * 2 - 2px);
+  height: calc(var(--u) * 2.24 - 3px);
+  display: grid; place-items: center; padding: 0;
+  background: linear-gradient(158deg, #FFFEF8 0%, #FFF7E6 55%, #F6E9CC 100%);
+  border: 1.5px solid #B7A277; border-radius: 17% / 15%;
+  box-shadow:
+    inset 0 1.5px 0 #fff, inset 0 -3px 4px rgba(190, 160, 105, .22),
+    0 var(--grosor) 0 var(--marfil-canto),
+    0 calc(var(--grosor) + 1.5px) 0 var(--marfil-base),
+    1px calc(var(--grosor) + 5px) 7px rgba(0, 0, 0, .42);
+  user-select: none; -webkit-user-select: none;
+  transition: transform .08s var(--salida);
+}
+.ficha svg { width: 80%; height: auto; display: block; pointer-events: none; }
+.ficha:active:not(.tapada) { transform: translateY(calc(var(--grosor) * .6)); }
+/* tapada: queda en la sombra de la que tiene encima */
+.ficha.tapada {
+  background: linear-gradient(158deg, #CFC4AA, #BFB294);
+  border-color: #8C7C59;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .25),
+    0 var(--grosor) 0 #A39370,
+    0 calc(var(--grosor) + 1.5px) 0 #7D6D4B,
+    1px calc(var(--grosor) + 4px) 6px rgba(0, 0, 0, .4);
+}
+.ficha.tapada svg { opacity: .42; filter: grayscale(.55); }
+.ficha.con-pista { z-index: 5; animation: latir-ficha .9s ease 2; box-shadow:
+    inset 0 1.5px 0 #fff, 0 var(--grosor) 0 var(--marfil-canto), 0 calc(var(--grosor) + 1.5px) 0 var(--marfil-base),
+    0 0 0 5px var(--resaltador), 0 calc(var(--grosor) + 1.5px) 0 5px var(--resaltador), 0 12px 16px rgba(0, 0, 0, .5); }
+
+.trabada {
+  position: absolute; inset: 50% 22px auto; translate: 0 -50%; z-index: 10;
+  display: flex; flex-direction: column; justify-content: center; gap: 12px;
+  padding: 20px 18px; text-align: center;
+  background: rgba(255, 253, 248, .97); border-radius: 20px;
+  box-shadow: 0 16px 34px -8px rgba(0, 0, 0, .55);
+  animation: entrar .26s var(--salida);
+}
+.zona.esta-trabada .mesa { filter: brightness(.55) saturate(.8); }
+.trabada-titulo { font-family: var(--titulo); font-variation-settings: 'SOFT' 100; font-weight: 650; font-size: 1.5rem; }
+
+.bandeja-caja {
+  border-radius: 20px; padding: 6px 12px 12px; color: var(--crema);
+  background:
+    repeating-linear-gradient(91deg, rgba(0, 0, 0, .06) 0 2px, transparent 2px 11px),
+    repeating-linear-gradient(89deg, rgba(255, 255, 255, .04) 0 1px, transparent 1px 17px),
+    linear-gradient(#80572F, #694623);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .28), inset 0 -2px 0 rgba(0, 0, 0, .25), 0 3px 0 var(--madera-honda), var(--sombra-alta);
+  margin-bottom: 3px;
+}
+.bandeja-rotulo { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 0 2px 5px; }
+.bandeja-nombre { font-weight: 800; color: var(--crema); }
+.bandeja-cuenta { color: #F6E3C0; font-weight: 600; }
+.bandeja { display: grid; grid-template-columns: repeat(var(--huecos, 6), minmax(0, 60px)); justify-content: center; gap: 7px; }
+.hueco {
+  aspect-ratio: 1 / 1.12; border-radius: 12px;
+  background: rgba(38, 20, 6, .42);
+  box-shadow: inset 0 3px 5px rgba(0, 0, 0, .5), 0 1px 0 rgba(255, 255, 255, .2);
+}
+.ficha-bandeja {
+  width: 100%; height: calc(100% - 3px); display: grid; place-items: center;
+  background: linear-gradient(158deg, #FFFEF8, #FFF7E6 55%, #F6E9CC);
+  border: 1.5px solid #B7A277; border-radius: 11px;
+  box-shadow: inset 0 1.5px 0 #fff, 0 3px 0 var(--marfil-canto), 0 4px 0 var(--marfil-base), 0 6px 6px rgba(0, 0, 0, .4);
+  animation: llegar .22s var(--salida);
+}
+.ficha-bandeja svg { width: 82%; height: auto; }
+.ficha-bandeja.se-va { animation: irse .46s ease forwards; box-shadow: inset 0 1.5px 0 #fff, 0 0 0 4px var(--resaltador), 0 0 18px 6px rgba(255, 220, 94, .7); }
+@keyframes llegar { from { transform: translateY(-14px) scale(.86); opacity: .5; } }
+@keyframes irse { 0%, 50% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(.6) translateY(-10px); opacity: 0; } }
+
+/* ----- Sopa de letras: la hoja y el resaltador ----- */
+
+.so-tema { text-align: center; font-size: 1.05rem; color: var(--tinta-suave); }
+.so-tema strong { font-family: var(--titulo); font-variation-settings: 'SOFT' 100; font-weight: 650; font-size: 1.25rem; color: var(--tinta); }
+.so-cuadricula {
+  position: relative; width: 100%; aspect-ratio: 1; container-type: inline-size;
+  display: grid; grid-template-columns: repeat(var(--lado), 1fr); grid-template-rows: repeat(var(--lado), 1fr);
+  background: var(--hoja); border-radius: 14px; overflow: hidden;
+  box-shadow: inset 0 0 0 1.5px rgba(29, 36, 64, .22), var(--sombra-alta);
+  padding: 4px;
+}
+.so-trazos { position: absolute; inset: 4px; pointer-events: none; }
+.so-trazos svg { width: 100%; height: 100%; display: block; }
+.so-trazos line { stroke-width: .78; stroke-linecap: round; stroke: var(--tono); animation: resaltar .32s var(--salida); }
+@keyframes resaltar { from { opacity: .2; stroke-width: .3; } }
+.tono-0 { --tono: #FFDC5E; } .tono-1 { --tono: #A9E5B6; } .tono-2 { --tono: #FFBCCE; } .tono-3 { --tono: #ACD3FB; } .tono-4 { --tono: #FFC98F; }
+.so-celda {
+  position: relative; z-index: 1; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0;
+  background: transparent; border: 0; border-radius: 50%;
+  font-size: calc(63cqw / var(--lado)); font-weight: 700; line-height: 1; color: var(--tinta);
+  user-select: none; -webkit-user-select: none;
+}
+.so-celda.primera { background: var(--esfero); color: #fff; box-shadow: 0 3px 8px -2px rgba(24, 49, 127, .7); }
+.so-celda.con-pista { background: var(--verde-claro); box-shadow: 0 0 0 4px var(--verde) inset; animation: latir-ficha .9s ease 2; }
+.so-celda:focus-visible { outline-offset: -4px; }
+
+.so-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
+.so-palabra {
+  display: flex; align-items: center; gap: 6px; min-height: 2rem; padding: 2px 10px;
+  font-weight: 700; font-size: 1.05rem; border-radius: 10px; border: 2px solid transparent; overflow-wrap: anywhere;
+}
+.so-palabra .icono { width: 1.1rem; height: 1.1rem; }
+.so-palabra.hallada { background: var(--tono); }
+.so-palabra.hallada > span:not(.icono):not(.oculto) { text-decoration: line-through; text-decoration-thickness: 2.5px; }
+.so-palabra.con-pista { border-color: var(--verde); background: var(--verde-claro); }
+
+/* ---------- Fin de nivel: el sello cae y se estampa ---------- */
+
+.fin { align-items: center; text-align: center; padding-top: 26px; gap: 12px; }
+.fin-sello { width: 168px; height: 168px; }
+.fin-sello svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.fin-tinta { transform-box: fill-box; transform-origin: center; animation: estampar .5s var(--salida) both; }
+.fin-rayos line { stroke-dasharray: 12; stroke-dashoffset: 12; animation: rayar .45s ease-out .3s forwards; }
+@keyframes estampar {
+  0% { transform: scale(1.9) rotate(-22deg); opacity: 0; filter: blur(3px); }
+  60% { opacity: 1; filter: blur(0); }
+  100% { transform: scale(1) rotate(-8deg); opacity: 1; }
+}
+@keyframes rayar { to { stroke-dashoffset: 0; } }
+.fin-cual { color: var(--tinta-suave); margin-top: 2px; }
+.fin-mensaje { font-size: 2.1rem; font-weight: 700; }
+.fin-detalle { font-size: 1.1rem; max-width: 26em; }
+.fin-racha { font-weight: 700; color: var(--verde); }
+.fin-sellos { width: 100%; text-align: left; background: var(--hoja); border-radius: 18px; padding: 16px; margin-top: 6px; box-shadow: var(--sombra-baja); }
+.fin-sellos h2 { font-size: 1.2rem; margin-bottom: 10px; text-align: center; }
+.fin-sellos .sello.ganado { animation: estampar-chico .45s var(--salida) .5s both; }
+@keyframes estampar-chico { from { transform: scale(1.3) rotate(-20deg); opacity: 0; } }
+.fin-botones { width: 100%; display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+
+/* ---------- Mis sellos: una hoja del álbum ---------- */
+
+.album { display: flex; flex-direction: column; }
+.album-fila { display: flex; align-items: center; gap: 16px; text-align: left; padding: 14px 0; border-bottom: 1.5px dashed var(--raya); }
+.album-fila:last-child { border-bottom: 0; }
+.pagina > .album { background: var(--hoja); border-radius: 20px; padding: 4px 16px; box-shadow: var(--sombra-alta); }
+.album-nombre { font-family: var(--titulo); font-variation-settings: 'SOFT' 100; font-weight: 650; font-size: 1.2rem; line-height: 1.2; }
+.album-detalle { line-height: 1.3; }
+.album-fila.falta .album-nombre, .album-fila.falta .album-detalle { color: var(--tinta-suave); }
+.album-fecha { color: var(--verde); font-weight: 700; line-height: 1.3; }
+
+.sello { flex: none; width: 86px; height: 86px; border-radius: 50%; display: grid; place-items: center; transform: rotate(-7deg); }
+.album-fila:nth-child(even) .sello { transform: rotate(5deg); }
+.sello.familia-a { --sello: var(--esfero); --sello-fondo: rgba(37, 72, 184, .08); }
+.sello.familia-b { --sello: var(--verde); --sello-fondo: rgba(31, 107, 71, .09); }
+.sello.familia-c { --sello: var(--ladrillo); --sello-fondo: rgba(168, 64, 31, .08); }
+.sello.ganado {
+  color: var(--sello); background: var(--sello-fondo);
+  border: 3.5px solid var(--sello); outline: 1.5px solid var(--sello); outline-offset: -9px;
+}
+.sello.falta { color: #9A957F; background: transparent; border: 2.5px dashed #B4AD96; transform: none !important; }
+.sello-cara { display: flex; flex-direction: column; align-items: center; line-height: 1; gap: 2px; }
+.sello-grande { font-family: var(--titulo); font-variation-settings: 'SOFT' 100; font-weight: 750; font-size: 32px; }
+.sello-grande.largo { font-size: 23px; }
+.sello-cara .icono { width: 32px; height: 32px; }
+.sello-chico { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+
+/* ---------- Ajustes ---------- */
+
+.ajustes { display: flex; flex-direction: column; gap: 14px; }
+.ajuste { display: flex; flex-direction: column; gap: 10px; background: var(--hoja); border-radius: 20px; padding: 16px; box-shadow: var(--sombra-baja); }
+.ajuste h2 { font-size: 1.2rem; }
+.ajuste-muestra { color: var(--tinta-suave); }
+.ajuste-aviso { color: var(--verde); font-weight: 700; }
+.opcion { min-height: 64px; }
+.opcion.activa { background: linear-gradient(#FFE680, var(--resaltador)); border: 2.5px solid var(--tinta); transform: translateY(3px); box-shadow: inset 0 2px 4px rgba(120, 90, 0, .28); }
+.nota-promesa { background: var(--verde-claro); box-shadow: inset 0 0 0 1.5px rgba(31, 107, 71, .35); }
+.confirmar { display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--ladrillo-claro); border-radius: 16px; box-shadow: inset 0 0 0 1.5px rgba(168, 64, 31, .45); }
+.confirmar p { font-weight: 600; }
+@media (max-width: 380px) { .ajuste .fila-2 { grid-template-columns: 1fr; } }
+html[data-letra='muy-grande'] .ajuste .fila-2 { grid-template-columns: 1fr; }
+
+/* muestra de fichas (revisión): sobre un pedazo de tapete */
+.muestra { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 10px; background: var(--tapete); border-radius: 20px; padding: 16px 10px; color: #fff; }
+.muestra-una { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; text-align: center; font-size: .8rem; }
+.muestra-una > span:last-child { grid-column: 1 / -1; }
+.muestra-ficha {
+  aspect-ratio: 1 / 1.12; display: grid; place-items: center; margin-bottom: 6px;
+  background: linear-gradient(158deg, #FFFEF8, #FFF7E6 55%, #F6E9CC); border: 1.5px solid #B7A277; border-radius: 12px;
+  box-shadow: inset 0 1.5px 0 #fff, 0 4px 0 var(--marfil-canto), 0 5.5px 0 var(--marfil-base), 0 9px 7px rgba(0, 0, 0, .4);
+}
+.muestra-ficha svg { width: 80%; }
+.muestra-ficha.tapada { background: linear-gradient(158deg, #CFC4AA, #BFB294); border-color: #8C7C59; box-shadow: 0 4px 0 #A39370, 0 5.5px 0 #7D6D4B, 0 9px 7px rgba(0, 0, 0, .4); }
+.muestra-ficha.tapada svg { opacity: .42; filter: grayscale(.55); }
+
+/* ---------- Sopa media y difícil en un celular parado ----------
+   Con ocho o diez palabras la lista empujaba «Deshacer» y «Pista» fuera de la pantalla (más con las franjas
+   de Android). La lista va más junta, como en una hoja de cuadernillo; la cuadrícula no se achica. */
+@supports selector(:has(*)) {
+  @media (max-width: 599px) and (orientation: portrait) {
+    .juego-sopa:has(.so-palabra:nth-child(7)) { gap: 6px; }
+    .juego-sopa .so-lista:has(.so-palabra:nth-child(7)) { gap: 2px 8px; }
+    .juego-sopa .so-lista:has(.so-palabra:nth-child(7)) .so-palabra { min-height: 0; padding-top: 0; padding-bottom: 0; line-height: 1.15; }
+  }
+}
+
+/* ---------- Celulares angostos ---------- */
+@media (max-width: 370px) {
+  .mini { width: 80px; height: 80px; }
+  .mini-hoja { width: 60px; height: 60px; }
+  .mini-ficha { left: 30px; top: 22px; width: 39px; height: 44px; }
+  .mini-ficha.atras { left: 10px; top: 8px; }
+  .tarjeta { gap: 12px; }
+}
+
+/* ---------- Celulares bajitos: el tapete gana espacio ---------- */
+@media (max-height: 700px) {
+  .juego { gap: 7px; padding-top: 8px; padding-bottom: 10px; }
+  .juego-solitario .aviso { min-height: 0; }
+  .juego-solitario .aviso:empty { display: none; }
+  .zona-mesa { border-radius: 20px; }
+  .zona-mesa::before { inset: 6px; border-radius: 15px; }
+  .mesa { --u: min((var(--zw, 300px) - 24px - var(--capas) * 6px) / var(--ancho), (var(--zh, 300px) - 30px - var(--capas) * 6px) / (var(--alto) * 1.12), 56px); }
+  .bandeja-caja { padding: 3px 10px 9px; }
+  .bandeja-rotulo { padding-bottom: 2px; }
+  .bandeja { grid-template-columns: repeat(var(--huecos, 6), minmax(0, 50px)); }
+  .acciones .boton { min-height: 58px; }
+}
+
+/* ---------- Tabletas ---------- */
+@media (min-width: 600px) {
+  html { font-size: 23px; }
+  html[data-letra='muy-grande'] { font-size: 27px; }
+  .pagina { padding: 24px 24px 36px; }
+  .juego { padding: 16px 20px 20px; gap: 14px; }
+  .tecla { min-height: 70px; font-size: 37px; }
+  .mesa { --u: min((var(--zw, 300px) - 40px - var(--capas) * 9px) / var(--ancho), (var(--zh, 300px) - 52px - var(--capas) * 9px) / (var(--alto) * 1.12), 70px); }
+  .bandeja { grid-template-columns: repeat(var(--huecos, 6), minmax(0, 78px)); }
+}
+
+/* ---------- Solitario con la pantalla acostada (tableta o celular) ----------
+   El tapete ocupa todo el alto de la pantalla y lo demás pasa a una columna al lado derecho:
+   «Volver» y el nivel, el aviso, la bandeja (en dos filas) y los botones.
+   Así las fichas salen casi el doble de grandes que con todo apilado.
+   Para pasar la columna al lado izquierdo basta cambiar el orden en grid-template-columns y -areas. */
+@supports selector(:has(*)) {
+  @media (orientation: landscape) and (min-width: 640px) {
+    #pantalla:has(.juego-solitario) { max-width: 1500px; }
+
+    .juego-solitario {
+      --borde-juego: 14px;
+      --lado: clamp(300px, 16.5rem, 36vw);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--lado);
+      grid-template-rows: auto minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        'mesa barra'
+        'mesa aviso'
+        'mesa bandeja'
+        'mesa acciones';
+      gap: 12px 18px;
+      padding: var(--borde-juego) 18px;
+      min-height: var(--alto-libre);
+    }
+    .juego-solitario > .barra { grid-area: barra; }
+    .juego-solitario > .aviso { grid-area: aviso; align-self: center; min-height: 0; padding: 0 2px; }
+    .juego-solitario > .bandeja-caja { grid-area: bandeja; }
+    .juego-solitario > .acciones { grid-area: acciones; }
+
+    /* el tapete: todo el alto, y se queda quieto si la columna llegara a ser más alta que la pantalla */
+    .juego-solitario > .zona-mesa {
+      grid-area: mesa; align-self: start;
+      position: sticky; top: calc(var(--borde-juego) + env(safe-area-inset-top, 0px));
+      height: calc(var(--alto-libre) - 2 * var(--borde-juego));
+      min-height: 240px;
+    }
+    .juego-solitario .mesa {
+      --grosor: clamp(4px, calc(var(--u) * .15), 10px);
+      --u: min((var(--zw, 300px) - 40px - var(--capas) * 11px) / var(--ancho), (var(--zh, 300px) - 52px - var(--capas) * 11px) / (var(--alto) * 1.12), 80px);
+    }
+    /* el aviso de bandeja llena: una tarjeta al centro del tapete, no de lado a lado */
+    .juego-solitario .trabada {
+      inset: 50% auto auto 50%; translate: -50% -50%;
+      width: min(21rem, 100% - 36px);
+    }
+
+    /* la bandeja de madera, en dos filas: 6 y 5 espacios van de a tres; 4, de a dos */
+    .juego-solitario .bandeja-caja { padding: 8px 14px 16px; }
+    .juego-solitario .bandeja-rotulo { padding-bottom: 8px; }
+    .juego-solitario .bandeja { grid-template-columns: repeat(2, minmax(0, clamp(50px, 11.5vh, 92px))); gap: 9px; }
+    .juego-solitario .bandeja:has(.hueco:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, clamp(50px, 11.5vh, 92px))); }
+    .juego-solitario .hueco { border-radius: 14%; }
+    .juego-solitario .ficha-bandeja { border-radius: 13%; }
+
+    /* los botones, uno debajo del otro, con el dibujo al lado de la palabra */
+    .juego-solitario .acciones-3 { grid-template-columns: 1fr; gap: 9px; }
+    .juego-solitario .acciones .boton { flex-direction: row; gap: .55rem; min-height: 62px; padding: .35rem .8rem; }
+  }
+
+  /* acostada y bajita (un celular): la columna se parte en dos para que todo quepa sin rodar,
+     también con la letra «Muy grande» y con las franjas de Android (quedan unos 363 px de alto).
+     Arriba, a todo el ancho, «Volver» con el nivel y el aviso (hasta tres renglones);
+     abajo, la bandeja de madera a la izquierda y los tres botones a la derecha, uno debajo del otro,
+     con el dibujo al lado de la palabra. El tapete cede ancho que no usaba: los tableros son más
+     altos que anchos, así que las fichas quedan del mismo tamaño. */
+  @media (orientation: landscape) and (min-width: 640px) and (max-height: 560px) {
+    html:has(.juego-solitario) { font-size: 20px; }
+    html[data-letra='muy-grande']:has(.juego-solitario) { font-size: 24px; }
+    .juego-solitario {
+      --borde-juego: 8px;
+      --hueco: clamp(44px, 13.5vh, 60px);
+      grid-template-columns: minmax(250px, 1fr) minmax(150px, 10.4rem) minmax(150px, 11.7rem);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        'mesa barra barra'
+        'mesa aviso aviso'
+        'mesa bandeja acciones';
+      gap: 5px 10px;
+      padding: var(--borde-juego) 12px;
+    }
+    .juego-solitario > .barra { gap: 10px; padding-bottom: 0; }
+    .juego-solitario .barra-titulo h1 { font-size: 1.15rem; }
+    .juego-solitario .barra-titulo p { line-height: 1.1; }
+    .juego-solitario > .aviso { line-height: 1.2; }
+    .juego-solitario .mesa {
+      --grosor: clamp(4px, calc(var(--u) * .15), 8px);
+      --u: min((var(--zw, 300px) - 24px - var(--capas) * 7px) / var(--ancho), (var(--zh, 300px) - 32px - var(--capas) * 7px) / (var(--alto) * 1.12), 56px);
+    }
+    .juego-solitario .trabada { padding: 14px 16px; gap: 8px; }
+
+    /* la bandeja: tan alta como los tres botones; los espacios, centrados en la madera.
+       La palabra «Bandeja» no cabe al lado de «Quedan N fichas»: aquí solo se lee la cuenta
+       (para el lector de pantalla, el grupo de espacios ya se llama «Bandeja»). */
+    .juego-solitario .bandeja-caja { display: flex; flex-direction: column; padding: 3px 10px 10px; }
+    .juego-solitario .bandeja-rotulo { justify-content: center; padding-bottom: 3px; }
+    .juego-solitario .bandeja-nombre { display: none; }
+    .juego-solitario .bandeja-cuenta { white-space: nowrap; }
+    .juego-solitario .bandeja { flex: 1; align-content: center; gap: 6px; grid-template-columns: repeat(2, minmax(0, var(--hueco))); }
+    .juego-solitario .bandeja:has(.hueco:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, var(--hueco))); }
+
+    .juego-solitario .acciones-3 { grid-template-columns: 1fr; gap: 5px; }
+    .juego-solitario .acciones .boton { flex-direction: row; justify-content: flex-start; gap: .5rem; min-height: var(--toque); padding: .2rem .7rem; text-align: left; }
+  }
+}
+
+/* ---------- Sudoku y sopa con la pantalla acostada (tableta o celular) ----------
+   La hoja del juego es cuadrada y ocupa todo el alto, a la izquierda. A la derecha queda una columna:
+   «Volver» y el nivel, el aviso, el teclado de números (sudoku) o la lista de palabras (sopa) y los botones.
+   En la tableta de 1280 x 800 las casillas del sudoku pasan de 36 a unos 84 px.
+   Con la pantalla parada nada de esto aplica. */
+@supports selector(:has(*)) {
+  @media (orientation: landscape) and (min-width: 640px) {
+    #pantalla:has(.juego-sudoku), #pantalla:has(.juego-sopa) { max-width: 1500px; }
+
+    .juego-sudoku, .juego-sopa {
+      --borde-juego: 14px;
+      --margen-lado: 18px;
+      --separa: 22px;
+      --ancho-libre: calc(min(100vw, 1500px) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+      --columna-min: clamp(300px, 15rem, 40vw);
+      /* la hoja: tan alta como la pantalla; si la pantalla es casi cuadrada, le cede ancho a la columna */
+      --hoja-lado: min(var(--alto-libre) - 2 * var(--borde-juego), var(--ancho-libre) - 2 * var(--margen-lado) - var(--separa) - var(--columna-min));
+      display: grid;
+      grid-template-columns: var(--hoja-lado) minmax(0, 30rem);
+      justify-content: center;
+      gap: 12px var(--separa);
+      padding: var(--borde-juego) var(--margen-lado);
+      min-height: var(--alto-libre);
+    }
+    .juego-sudoku {
+      grid-template-rows: auto minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        'hoja barra'
+        'hoja aviso'
+        'hoja teclado'
+        'hoja acciones';
+    }
+    .juego-sopa {
+      grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+      grid-template-areas:
+        'hoja barra'
+        'hoja aviso'
+        'hoja tema'
+        'hoja lista'
+        'hoja acciones';
+    }
+    .juego-sudoku > .barra, .juego-sopa > .barra { grid-area: barra; }
+    .juego-sudoku > .aviso, .juego-sopa > .aviso { grid-area: aviso; align-self: center; min-height: 0; padding: 0 2px; }
+    .juego-sudoku > .teclado { grid-area: teclado; }
+    .juego-sudoku > .acciones, .juego-sopa > .acciones { grid-area: acciones; }
+
+    /* la hoja se queda quieta si la columna llegara a ser más alta que la pantalla */
+    .juego-sudoku > .zona, .juego-sopa > .zona-cuadrada {
+      grid-area: hoja; align-self: center;
+      position: sticky; top: calc(var(--borde-juego) + env(safe-area-inset-top, 0px));
+      width: var(--hoja-lado); height: var(--hoja-lado); min-height: 0;
+    }
+    .juego-sudoku .su-tablero { width: 100%; border-radius: 12px; }
+    .juego-sudoku .su-casilla.elegida { box-shadow: inset 0 0 0 4.5px var(--esfero); }
+
+    /* el teclado, como el de un teléfono: tres filas de tres y «Borrar» a lo ancho */
+    .juego-sudoku .teclado { grid-template-columns: repeat(3, 1fr); gap: 9px; }
+    .juego-sudoku .teclado .tecla { grid-column: auto; min-height: clamp(var(--toque), 12vh, 104px); font-size: clamp(34px, 6vh, 48px); border-radius: 18px; }
+    .juego-sudoku .teclado .tecla.tecla-borrar { grid-column: 1 / -1; flex-direction: row; gap: .5rem; min-height: 60px; font-size: 1rem; }
+    .juego-sudoku .tecla.tecla-borrar .icono { width: 1.3rem; height: 1.3rem; }
+    .juego-sudoku.con-lapiz .tecla:not(.tecla-borrar) { font-size: clamp(26px, 4.4vh, 36px); }
+
+    /* la lista de la sopa: una hojita con el tema arriba y las palabras debajo */
+    .juego-sopa > .so-tema {
+      grid-area: tema; margin-bottom: -12px; padding: 12px 14px 8px; text-align: left;
+      background: var(--hoja); border-radius: 16px 16px 0 0;
+      box-shadow: inset 0 1px 0 #fff, var(--sombra-baja);
+    }
+    .juego-sopa > .so-lista {
+      grid-area: lista; padding: 8px 8px 12px; gap: 6px 8px;
+      background: var(--hoja); border-radius: 0 0 16px 16px;
+      border-top: 1.5px dashed var(--raya);
+      box-shadow: 0 3px 0 rgba(29, 36, 64, .12), var(--sombra-alta);
+      margin-bottom: 3px;
+    }
+    .juego-sopa .so-palabra { min-height: 2.1rem; padding: 2px 8px; }
+    .juego-sopa .so-celda.primera { box-shadow: 0 4px 10px -2px rgba(24, 49, 127, .7); }
+  }
+
+  /* acostada y bajita (un celular): todo más apretado; los números en dos filas de cinco */
+  @media (orientation: landscape) and (min-width: 640px) and (max-height: 560px) {
+    html:has(.juego-sudoku), html:has(.juego-sopa) { font-size: 20px; }
+    html[data-letra='muy-grande']:has(.juego-sudoku), html[data-letra='muy-grande']:has(.juego-sopa) { font-size: 24px; }
+    .juego-sudoku, .juego-sopa { --borde-juego: 8px; --margen-lado: 12px; --separa: 14px; gap: 6px var(--separa); }
+    .juego-sudoku > .barra, .juego-sopa > .barra { gap: 10px; }
+    .juego-sudoku .barra-titulo h1, .juego-sopa .barra-titulo h1 { font-size: 1.15rem; }
+    .juego-sudoku .barra-titulo p, .juego-sopa .barra-titulo p { line-height: 1.1; }
+    .juego-sudoku > .aviso, .juego-sopa > .aviso { line-height: 1.2; }
+
+    .juego-sudoku .teclado { grid-template-columns: repeat(5, 1fr); gap: 7px; }
+    .juego-sudoku .teclado .tecla { min-height: var(--toque); font-size: 31px; border-radius: 14px; }
+    .juego-sudoku .teclado .tecla.tecla-borrar { grid-column: auto; flex-direction: column; gap: 0; min-height: var(--toque); }
+    .juego-sudoku .tecla.tecla-borrar .icono { width: 20px; height: 20px; }
+    .juego-sudoku.con-lapiz .tecla:not(.tecla-borrar) { font-size: 23px; }
+    /* los tres botones con el dibujo al lado de la palabra: son 10 px menos de alto, que pasan al aviso
+       (con la letra «Muy grande» la explicación de una pista ocupa tres renglones) */
+    .juego-sudoku .acciones .boton { flex-direction: row; gap: .35rem; min-height: var(--toque); padding: .2rem .25rem; }
+
+    /* la sopa: «Deshacer» y «Pista» pasan al lado de la lista, uno sobre el otro. Con diez palabras y la
+       letra «Muy grande» no cabían debajo. */
+    .juego-sopa {
+      row-gap: 4px;
+      grid-template-columns: var(--hoja-lado) minmax(0, 23.8rem) minmax(0, 6.2rem);
+      grid-template-rows: auto minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        'hoja barra barra'
+        'hoja aviso aviso'
+        'hoja tema acciones'
+        'hoja lista acciones';
+    }
+    .juego-sopa > .acciones { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; gap: 6px; }
+    .juego-sopa .acciones .boton { flex-direction: column; gap: .05rem; min-height: var(--toque); padding: .1rem .2rem; }
+    /* con pocas palabras los dos botones son más altos que la hojita: lo que sobra queda arriba, junto al aviso */
+    .juego-sopa > .so-tema { align-self: end; }
+    .juego-sopa > .so-tema { margin-bottom: -4px; padding: 4px 12px 2px; font-size: 1rem; line-height: 1.2; border-radius: 12px 12px 0 0; }
+    .juego-sopa .so-tema strong { font-size: 1.1rem; }
+    .juego-sopa > .so-lista { padding: 2px 6px 4px; gap: 1px 6px; border-radius: 0 0 12px 12px; align-content: space-evenly; }
+    .juego-sopa .so-palabra { min-height: 0; padding: 0 8px; border: 0; font-size: 1rem; line-height: 1.2; }
+    .juego-sopa .so-palabra.con-pista { box-shadow: inset 0 0 0 2px var(--verde); }
+  }
+}
+
+/* ---------- Sin movimiento si el celular lo pide ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .fin-rayos line { stroke-dashoffset: 0; }
+}
