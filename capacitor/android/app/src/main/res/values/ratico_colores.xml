@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ratico, «la mesa de la casa» -->
+    <color name="ratico_mantel">#EFE4D0</color>
+    <color name="ratico_tapete">#2E6E52</color>
+</resources>

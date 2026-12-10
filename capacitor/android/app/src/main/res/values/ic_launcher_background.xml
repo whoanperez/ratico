@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- el verde del tapete (el ícono adaptable ya usa el paño en PNG; este color queda de respaldo) -->
+    <color name="ic_launcher_background">#2E6E52</color>
+</resources>

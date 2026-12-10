@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Base application theme. -->
+    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+        <!-- Customize your theme here. -->
+        <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="colorAccent">@color/colorAccent</item>
+    </style>
+
+    <!-- La app ya abierta. El fondo de la ventana es el mantel: así no hay un destello blanco
+         entre la pantalla de arranque y la primera pantalla de Ratico. -->
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@null</item>
+        <item name="android:windowBackground">@color/ratico_mantel</item>
+    </style>
+
+    <!-- El arranque.
+         Android 12 o más: el sistema pinta el color del mantel y, al centro, el tapete redondo con la ficha.
+         Android 7 a 11: se ve drawable/splash.webp (el mantel, el tapete con la ficha y el nombre). -->
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ratico_mantel</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icono</item>
+        <item name="android:background">@drawable/splash</item>
+    </style>
+</resources>
